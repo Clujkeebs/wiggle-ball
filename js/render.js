@@ -5,14 +5,59 @@ window.WB = window.WB || {};
 
 WB.Render = (function () {
   const Sim = WB.Sim;
-  let canvas, ctx, W, H;
+  // All existing drawing code targets `ctx`, an offscreen full-precision
+  // canvas at LOGICAL_W x LOGICAL_H — nothing about that math changes below.
+  // Canvas vector fills always anti-alias their edges regardless of
+  // imageSmoothingEnabled (that flag only governs drawImage), so the only
+  // reliable way to get true chunky, hard-edged retro pixels is to render at
+  // full precision, then let the browser's own nearest-neighbor image
+  // downscale do the pixelation when we blit down to the tiny visible canvas.
+  let canvas, vctx, ctx, work, W, H;
+  let visW, visH;
   let animId = null;
+
+  const LOGICAL_W = 640, LOGICAL_H = 420;
+  const DOWNSCALE = 0.28; // ~179x118 visible backing resolution — deliberately chunky
 
   function init(canvasEl) {
     canvas = canvasEl;
-    ctx = canvas.getContext('2d');
-    W = canvas.width;
-    H = canvas.height;
+    work = document.createElement('canvas');
+    work.width = LOGICAL_W;
+    work.height = LOGICAL_H;
+    ctx = work.getContext('2d');
+
+    visW = Math.round(LOGICAL_W * DOWNSCALE);
+    visH = Math.round(LOGICAL_H * DOWNSCALE);
+    canvas.width = visW;
+    canvas.height = visH;
+    vctx = canvas.getContext('2d');
+    vctx.imageSmoothingEnabled = false;
+
+    W = LOGICAL_W;
+    H = LOGICAL_H;
+  }
+
+  // Blit the full-precision work canvas down to the tiny visible one —
+  // nearest-neighbor sampling turns smooth vector art into hard pixel blocks.
+  function commit() {
+    vctx.imageSmoothingEnabled = false;
+    vctx.clearRect(0, 0, visW, visH);
+    vctx.drawImage(work, 0, 0, LOGICAL_W, LOGICAL_H, 0, 0, visW, visH);
+  }
+
+  // Pixel-art sprite drawing: rows of characters, each mapped to a flat fill
+  // color via `palette`. Space = transparent. No curves, no gradients, no
+  // anti-aliased strokes — just blocks, like a real 16-bit sprite sheet.
+  function drawSprite(ox, oy, unit, rows, palette) {
+    for (let ry = 0; ry < rows.length; ry++) {
+      const row = rows[ry];
+      for (let rx = 0; rx < row.length; rx++) {
+        const ch = row[rx];
+        if (ch === ' ' || !palette[ch]) continue;
+        ctx.fillStyle = palette[ch];
+        ctx.fillRect(Math.round(ox + rx * unit), Math.round(oy + ry * unit), unit, unit);
+      }
+    }
   }
 
   function stopAnim() {
@@ -37,94 +82,172 @@ WB.Render = (function () {
     return { x: (px - ZONE_CX) / (ZONE_W / 2), y: -(py - ZONE_CY) / (ZONE_H / 2) };
   }
 
+  const SKY_BANDS = ['#0a1030', '#0c1638', '#0e1c42', '#10224a'];
+
   function drawStadiumBackdrop(colors) {
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#0d1a3d');
-    sky.addColorStop(0.55, '#132a52');
-    sky.addColorStop(1, '#0a1220');
-    ctx.fillStyle = sky;
+    ctx.fillStyle = '#0a1220';
     ctx.fillRect(0, 0, W, H);
+
+    // flat banded sky (no smooth gradient — bands read as retro dithering)
+    const bandH = 30 / SKY_BANDS.length;
+    SKY_BANDS.forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(0, i * bandH, W, bandH + 1);
+    });
+
+    // crowd stands (solid block + pixel-dot crowd texture, no alpha blur)
+    ctx.fillStyle = '#232a4d';
+    ctx.fillRect(0, 30, W, 90);
+    ctx.fillStyle = '#2e3766';
+    for (let i = 0; i < 46; i++) {
+      const px = Math.round((i * 53 + 17) % W / 6) * 6;
+      const py = Math.round((40 + ((i * 29) % 70)) / 6) * 6;
+      ctx.fillRect(px, py, 6, 6);
+    }
 
     // outfield wall
     ctx.fillStyle = '#1c4a22';
-    ctx.fillRect(0, 130, W, 90);
+    ctx.fillRect(0, 130, W, 80);
     ctx.fillStyle = '#173d18';
     ctx.fillRect(0, 210, W, 10);
 
-    // crowd stands
-    ctx.fillStyle = '#232a4d';
-    ctx.fillRect(0, 30, W, 90);
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    for (let i = 0; i < 40; i++) {
-      const px = (i * 53 + 17) % W;
-      const py = 40 + ((i * 29) % 70);
-      ctx.fillRect(px, py, 5, 5);
-    }
-
-    // foul poles / wall accent in team color
+    // foul poles / wall accent in team color (flat, no alpha blend)
+    ctx.fillStyle = colors.secondary;
+    ctx.fillRect(30, 60, 8, 150);
+    ctx.fillRect(W - 38, 60, 8, 150);
     ctx.fillStyle = colors.primary;
-    ctx.globalAlpha = 0.5;
-    ctx.fillRect(30, 60, 6, 150);
-    ctx.fillRect(W - 36, 60, 6, 150);
-    ctx.globalAlpha = 1;
+    ctx.fillRect(30, 60, 8, 8);
+    ctx.fillRect(W - 38, 60, 8, 8);
 
-    // dirt near the plate
+    // dirt near the plate — flat polygon, not a smooth ellipse
     ctx.fillStyle = '#8a5a34';
     ctx.beginPath();
-    ctx.ellipse(ZONE_CX, H - 20, 220, 60, 0, 0, Math.PI * 2);
+    ctx.moveTo(ZONE_CX - 220, H);
+    ctx.lineTo(ZONE_CX - 150, H - 60);
+    ctx.lineTo(ZONE_CX + 150, H - 60);
+    ctx.lineTo(ZONE_CX + 220, H);
+    ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#1c4a22';
     ctx.beginPath();
-    ctx.ellipse(ZONE_CX, H - 20, 175, 42, 0, 0, Math.PI * 2);
+    ctx.moveTo(ZONE_CX - 160, H);
+    ctx.lineTo(ZONE_CX - 110, H - 42);
+    ctx.lineTo(ZONE_CX + 110, H - 42);
+    ctx.lineTo(ZONE_CX + 160, H);
+    ctx.closePath();
     ctx.fill();
+  }
+
+  const SKIN = '#e8b98a';
+  const UNIT = 4;
+
+  // Discrete windup frames (no smooth tweening) — pick a bucket from t, like a
+  // real sprite sheet flipping frames rather than rotating a limb.
+  function pitcherFrame(t) {
+    if (t === null) return 'idle';
+    if (t < 0.22) return 'cock';
+    if (t < 0.42) return 'release';
+    return 'follow';
   }
 
   function drawPitcherFigure(t, colors) {
-    // Simple windup: arm cocks back early, whips forward as t approaches 0.35, follow-through after.
-    const px = ZONE_CX, py = 96;
-    let armAngle;
-    if (t === null) armAngle = -0.4; // idle/ready
-    else if (t < 0.25) armAngle = -0.9 + (t / 0.25) * 0.5;
-    else if (t < 0.4) armAngle = -0.4 + ((t - 0.25) / 0.15) * 1.6;
-    else armAngle = 1.2 - Math.min(1, (t - 0.4) / 0.3) * 0.9;
+    const px = ZONE_CX - 12, py = 78;
+    const pal = { 1: colors.primary, 2: SKIN, 3: colors.secondary, 4: '#e9f1ff' };
+    const body = [
+      '  333  ',
+      ' 32223 ',
+      ' 32223 ',
+      '  111  ',
+      ' 11111 ',
+      ' 11111 ',
+      ' 1  41 ',
+      ' 3    3',
+      ' 3    3',
+      ' 33  33',
+    ];
+    drawSprite(px, py, UNIT, body, pal);
 
-    ctx.fillStyle = '#cfd8f5';
-    ctx.fillRect(px - 6, py, 12, 26);
-    ctx.beginPath();
-    ctx.arc(px, py - 7, 7, 0, Math.PI * 2);
-    ctx.fill();
+    const frame = pitcherFrame(t);
+    ctx.fillStyle = '#e9f1ff';
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    if (frame === 'idle') {
+      ctx.fillRect(px + 7 * UNIT, py + 5 * UNIT, UNIT, UNIT * 3);
+    } else if (frame === 'cock') {
+      ctx.fillRect(px + 6 * UNIT, py - 2 * UNIT, UNIT * 2, UNIT);
+      ctx.fillRect(px + 7 * UNIT, py - 3 * UNIT, UNIT, UNIT);
+    } else if (frame === 'release') {
+      ctx.fillRect(px + 8 * UNIT, py + 3 * UNIT, UNIT * 3, UNIT);
+      ctx.fillRect(px + 10 * UNIT, py + 2 * UNIT, UNIT, UNIT);
+    } else {
+      ctx.fillRect(px + 5 * UNIT, py + 7 * UNIT, UNIT * 2, UNIT);
+    }
+  }
 
-    ctx.strokeStyle = '#cfd8f5';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(px, py + 4);
-    ctx.lineTo(px + Math.cos(armAngle) * 20, py + 4 + Math.sin(armAngle) * 20);
-    ctx.stroke();
-    ctx.lineWidth = 1;
-
-    ctx.fillStyle = colors.secondary;
-    ctx.fillRect(px - 16, py + 26, 32, 8);
+  // Discrete swing frames.
+  function batterFrame(swingT) {
+    if (swingT === null) return 'stance';
+    if (swingT < 0.34) return 'load';
+    if (swingT < 0.7) return 'contact';
+    return 'follow';
   }
 
   function drawBatterFigure(swingT, colors) {
-    const bx = ZONE_CX - 108, by = ZONE_CY + 46;
-    ctx.fillStyle = colors.primary;
-    ctx.fillRect(bx - 6, by - 30, 12, 30);
-    ctx.beginPath();
-    ctx.arc(bx, by - 37, 8, 0, Math.PI * 2);
-    ctx.fill();
+    const bx = ZONE_CX - 116, by = ZONE_CY + 14;
+    const pal = { 1: colors.primary, 2: SKIN, 3: colors.secondary, 4: '#e9f1ff' };
+    const body = [
+      '  33  ',
+      ' 3223 ',
+      ' 3223 ',
+      '  11  ',
+      ' 1111 ',
+      ' 1111 ',
+      ' 1  1 ',
+      ' 3  3 ',
+      ' 3  3 ',
+      '33  33',
+    ];
+    drawSprite(bx, by, UNIT, body, pal);
 
-    let batAngle = -0.9; // resting, bat up over shoulder
-    if (swingT !== null) {
-      batAngle = -0.9 + Math.min(1, swingT / 0.7) * 2.5;
+    const frame = batterFrame(swingT);
+    ctx.fillStyle = '#c9a15a';
+    if (frame === 'stance') {
+      ctx.fillRect(bx + 5 * UNIT, by - 3 * UNIT, UNIT, UNIT * 4);
+    } else if (frame === 'load') {
+      ctx.fillRect(bx + 6 * UNIT, by - 1 * UNIT, UNIT, UNIT * 4);
+      ctx.fillRect(bx + 5 * UNIT, by - 2 * UNIT, UNIT, UNIT);
+    } else if (frame === 'contact') {
+      ctx.fillRect(bx + 6 * UNIT, by + 2 * UNIT, UNIT * 4, UNIT);
+      ctx.fillRect(bx + 9 * UNIT, by + 1 * UNIT, UNIT, UNIT);
+    } else {
+      ctx.fillRect(bx + 3 * UNIT, by - 4 * UNIT, UNIT, UNIT * 4);
+      ctx.fillRect(bx + 2 * UNIT, by - 5 * UNIT, UNIT, UNIT);
     }
-    ctx.strokeStyle = '#c9a15a';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(bx + 4, by - 22);
-    ctx.lineTo(bx + 4 + Math.cos(batAngle) * 34, by - 22 + Math.sin(batAngle) * 34);
-    ctx.stroke();
-    ctx.lineWidth = 1;
+  }
+
+  // Flat pixel-block ball with a couple of "stitch" accent pixels — no arcs.
+  function drawPixelBall(x, y, size) {
+    const s = Math.max(4, Math.round(size / UNIT) * UNIT);
+    const ox = Math.round(x - s / 2), oy = Math.round(y - s / 2);
+    ctx.fillStyle = '#f2f2f2';
+    ctx.fillRect(ox, oy, s, s);
+    ctx.fillStyle = '#c0392b';
+    ctx.fillRect(ox, oy + s / 2 - 1, s, 2);
+    ctx.fillStyle = '#c7c7c7';
+    ctx.fillRect(ox, oy, s, 2);
+  }
+
+  // Blocky corner-bracket reticle instead of a smooth stroked circle.
+  // Each corner is an (outer anchor point, inward direction) pair; negative
+  // fillRect dimensions draw back toward that anchor, so every bracket hugs
+  // its true outer edge instead of just the inner corner.
+  function drawReticle(x, y, color) {
+    ctx.fillStyle = color;
+    const r = 16, L = 9, t = 3;
+    const corners = [[-r, -r, 1, 1], [r, -r, -1, 1], [-r, r, 1, -1], [r, r, -1, -1]];
+    corners.forEach(([ax, ay, dx, dy]) => {
+      ctx.fillRect(x + ax, y + ay, L * dx, t * dy);
+      ctx.fillRect(x + ax, y + ay, t * dx, L * dy);
+    });
   }
 
   function drawZoneBox(highlightBall) {
@@ -152,50 +275,31 @@ WB.Render = (function () {
     drawPitcherFigure(opts.t, colors);
     drawBatterFigure(opts.swingT != null ? opts.swingT : null, colors);
 
-    // Ball
+    // Ball — a flat pixel block, not a smooth anti-aliased circle
     if (opts.pending && opts.t !== null) {
       const pos = Sim.pitchPathPosition(opts.pending, opts.t);
       const px = zoneToPx(pos.x, pos.y);
-      const size = 3 + opts.t * 7;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(px.x, px.y, size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#c0392b';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(px.x, px.y, size, 0.3, 2.4);
-      ctx.stroke();
+      drawPixelBall(px.x, px.y, 3 + opts.t * 6);
     }
 
-    // Cursor / aim reticle
+    // Cursor / aim reticle — blocky corner brackets, like a menu cursor
     if (opts.cursor) {
       const px = zoneToPx(opts.cursor.x, opts.cursor.y);
       const isPitching = opts.mode === 'pitching';
-      ctx.strokeStyle = isPitching ? '#ff5d5d' : '#ffd23f';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(px.x, px.y, 13, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(px.x - 20, px.y); ctx.lineTo(px.x - 16, px.y);
-      ctx.moveTo(px.x + 16, px.y); ctx.lineTo(px.x + 20, px.y);
-      ctx.moveTo(px.x, px.y - 20); ctx.lineTo(px.x, px.y - 16);
-      ctx.moveTo(px.x, px.y + 16); ctx.lineTo(px.x, px.y + 20);
-      ctx.stroke();
-      ctx.lineWidth = 1;
+      drawReticle(px.x, px.y, isPitching ? '#ff5d5d' : '#ffd23f');
     }
 
     if (opts.flash) {
       ctx.save();
-      ctx.font = 'bold 30px "Courier New", monospace';
+      ctx.font = 'bold 26px "Courier New", monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillText(opts.flash.text, ZONE_CX + 2, 180 + 2);
+      ctx.fillStyle = '#000000';
+      ctx.fillText(opts.flash.text, ZONE_CX + 3, 180 + 3);
       ctx.fillStyle = opts.flash.color || '#ffd23f';
       ctx.fillText(opts.flash.text, ZONE_CX, 180);
       ctx.restore();
     }
+    commit();
   }
 
   // Brief bat-swing freeze animation played right when the player/CPU swings.
@@ -230,6 +334,17 @@ WB.Render = (function () {
     CF: { angle: 0, dist: 285 },
     RF: { angle: 0.55, dist: 265 },
   };
+
+  // Tiny 2-block "running figure" blip for the overhead field view.
+  function drawFielderBlip(x, y, color) {
+    const ox = Math.round(x / 3) * 3, oy = Math.round(y / 3) * 3;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(ox - 4, oy + 5, 8, 2);
+    ctx.fillStyle = color;
+    ctx.fillRect(ox - 3, oy - 6, 6, 6);
+    ctx.fillStyle = '#e9f1ff';
+    ctx.fillRect(ox - 2, oy - 9, 4, 3);
+  }
 
   function fielderPx(key, geo) {
     const f = FIELDER_POS[key];
@@ -299,9 +414,11 @@ WB.Render = (function () {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.PI / 4);
+      if (occupied) {
+        ctx.fillStyle = '#a8790f';
+        ctx.fillRect(-10, -10, 20, 20);
+      }
       ctx.fillStyle = occupied ? '#ffd23f' : '#e9f1ff';
-      ctx.shadowColor = occupied ? '#ffd23f' : 'transparent';
-      ctx.shadowBlur = occupied ? 14 : 0;
       ctx.fillRect(-8, -8, 16, 16);
       ctx.restore();
     }
@@ -319,18 +436,13 @@ WB.Render = (function () {
     ctx.closePath();
     ctx.fill();
 
-    // fielders
+    // fielders — tiny pixel-blob sprites (head + body blocks), not circles
     Object.keys(FIELDER_POS).forEach((key) => {
       const pos = (fielderOverride && fielderOverride[key]) || fielderPx(key, { cx, homeY, dSize });
-      ctx.fillStyle = key === 'P' ? '#a9713f' : colors.primary;
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, key === 'P' ? 9 : 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      drawFielderBlip(pos.x, pos.y, key === 'P' ? '#a9713f' : colors.primary);
     });
 
+    commit();
     return { cx, homeY, dSize };
   }
 
@@ -377,10 +489,8 @@ WB.Render = (function () {
       drawField(opts.basesBefore, opts.colors, { [cfg.fielder]: { x: fx, y: fy } });
 
       const b = ballPos(t);
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
-      ctx.fill();
+      drawPixelBall(b.x, b.y, 5);
+      commit();
 
       if (t < 1) {
         animId = requestAnimationFrame(frame);
@@ -422,12 +532,15 @@ WB.Render = (function () {
       const t = Math.min(1, (now - start) / dur);
       ctx.save();
       ctx.globalAlpha = 1 - t;
-      ctx.strokeStyle = '#e9f1ff';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, 10 + t * 16, 0, Math.PI * 2);
-      ctx.stroke();
+      const r = 8 + t * 14;
+      ctx.fillStyle = '#e9f1ff';
+      const s = 3;
+      ctx.fillRect(pos.x - r, pos.y - s / 2, s, s);
+      ctx.fillRect(pos.x + r - s, pos.y - s / 2, s, s);
+      ctx.fillRect(pos.x - s / 2, pos.y - r, s, s);
+      ctx.fillRect(pos.x - s / 2, pos.y + r - s, s, s);
       ctx.restore();
+      commit();
       if (t < 1) animId = requestAnimationFrame(frame);
       else { animId = null; onDone && onDone(); }
     }
@@ -442,10 +555,8 @@ WB.Render = (function () {
       const t = Math.min(1, (now - start) / dur);
       const x = from.x + (to.x - from.x) * t;
       const y = from.y + (to.y - from.y) * t;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(x, y, 3, 0, Math.PI * 2);
-      ctx.fill();
+      drawPixelBall(x, y, 4);
+      commit();
       if (t < 1) animId = requestAnimationFrame(frame);
       else { animId = null; onDone && onDone(); }
     }
@@ -464,6 +575,7 @@ WB.Render = (function () {
       ctx.fillStyle = colors.primary || '#ffd23f';
       ctx.fillText(text, x, y - t * 30);
       ctx.restore();
+      commit();
       if (t < 1) animId = requestAnimationFrame(frame);
       else { animId = null; onDone && onDone(); }
     }
@@ -488,6 +600,7 @@ WB.Render = (function () {
         ctx.fillRect(px - 2, py - 2, 4, 4);
       });
       ctx.restore();
+      commit();
       if (t < 1) animId = requestAnimationFrame(frame);
       else { animId = null; onDone && onDone(); }
     }

@@ -22,6 +22,22 @@
 
 * { box-sizing: border-box; }
 
+/* Classic 16-bit menu-window notched corners, reused across HUD chrome */
+:root {
+  --notch: polygon(
+    8px 0%, calc(100% - 8px) 0%,
+    100% 8px, 100% calc(100% - 8px),
+    calc(100% - 8px) 100%, 8px 100%,
+    0% calc(100% - 8px), 0% 8px
+  );
+  --notch-sm: polygon(
+    5px 0%, calc(100% - 5px) 0%,
+    100% 5px, 100% calc(100% - 5px),
+    calc(100% - 5px) 100%, 5px 100%,
+    0% calc(100% - 5px), 0% 5px
+  );
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -117,6 +133,7 @@ button {
   box-shadow: var(--shadow-hard);
   transition: transform .08s ease, background .15s ease;
   text-transform: uppercase;
+  clip-path: var(--notch-sm);
 }
 .menu-btn:hover:not(:disabled) { background: var(--bg-1); transform: translate(-2px,-2px); box-shadow: 6px 6px 0 rgba(0,0,0,.55); }
 .menu-btn:active:not(:disabled) { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,.55); }
@@ -159,6 +176,7 @@ button {
   padding: 22px 24px 26px;
   width: min(560px, 94vw);
   margin-top: 3vh;
+  clip-path: var(--notch);
 }
 .panel.wide { width: min(880px, 96vw); }
 .panel h2 {
@@ -223,6 +241,7 @@ kbd {
   background: var(--bg-2);
   text-align: center;
   transition: transform .1s ease, box-shadow .1s ease;
+  clip-path: var(--notch-sm);
 }
 .team-card:hover { transform: translateY(-3px); }
 .team-card.selected { border-color: var(--accent-3); box-shadow: 0 0 0 3px rgba(255,210,63,.35); }
@@ -312,6 +331,7 @@ kbd {
   align-items: center;
   gap: 8px;
   font-size: .8rem;
+  clip-path: var(--notch-sm);
 }
 .sb-team { display: flex; flex-direction: column; gap: 2px; }
 .sb-team.away { text-align: left; }
@@ -355,6 +375,7 @@ kbd {
   min-height: 3.2em;
   color: var(--ink-dim);
   line-height: 1.5;
+  clip-path: var(--notch-sm);
 }
 .log-box .fresh { color: var(--ink); }
 
@@ -367,6 +388,7 @@ kbd {
   flex-direction: column;
   gap: 10px;
   align-items: stretch;
+  clip-path: var(--notch);
 }
 
 .pitch-type-row {
@@ -398,6 +420,7 @@ kbd {
   cursor: pointer;
   text-transform: uppercase;
   box-shadow: var(--shadow-hard);
+  clip-path: var(--notch-sm);
 }
 .big-action-btn:hover { background: #ff7676; }
 .big-action-btn:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 rgba(0,0,0,.5); }
