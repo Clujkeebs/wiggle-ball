@@ -84,11 +84,13 @@ WB.Engine = (function () {
   // ---------------------------------------------------------------------
   // Pitch AI: CPU pitching to human batter
   // ---------------------------------------------------------------------
-  function cpuChooseZoneAndType(pitcher) {
-    const zones = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-    const weights = zones.map((z) => (z === 4 ? 0.6 : 1));
-    const zone = Sim.weightedPick(Object.fromEntries(zones.map((z, i) => [z, weights[i]])), WB.RNG);
+  function buildPendingPitch(x, y, inZone, type) {
+    const flight = Sim.makePitchFlight(type, WB.RNG);
+    return { x, y, inZone, type, ...flight, duration: Sim.PITCH_TYPES[type].duration };
+  }
 
+  function cpuChoosePitch(pitcher) {
+    const target = Sim.aiPitchTarget(WB.RNG);
     const stuff = pitcher.stuff;
     const typeWeights = {
       fastball: 0.55 - stuff * 0.0018,
@@ -97,15 +99,15 @@ WB.Engine = (function () {
     };
     const type = Sim.weightedPick(typeWeights, WB.RNG);
     const intentionalBallChance = (state.strikes === 2 && state.balls < 3) ? 0.16 : 0.04;
-    return { zone: Number(zone), type, intentionalBallChance };
+    return { x: target.x, y: target.y, type, intentionalBallChance };
   }
 
   // Called by UI to get the pitch the CPU is about to throw the human batter.
   function cpuPitchForPlayerBatting() {
     const pitcher = currentPitcher();
-    const { zone, type, intentionalBallChance } = cpuChooseZoneAndType(pitcher);
-    const actual = Sim.resolvePitchActual(zone, pitcher.control, WB.RNG, intentionalBallChance);
-    state.pendingPitch = { ...actual, type, pitcherControl: pitcher.control };
+    const { x, y, type, intentionalBallChance } = cpuChoosePitch(pitcher);
+    const actual = Sim.resolvePitchXY(x, y, pitcher.control, WB.RNG, intentionalBallChance);
+    state.pendingPitch = buildPendingPitch(actual.x, actual.y, actual.inZone, type);
     return state.pendingPitch;
   }
 
@@ -120,11 +122,11 @@ WB.Engine = (function () {
   // ---------------------------------------------------------------------
   // Human pitching to CPU batter
   // ---------------------------------------------------------------------
-  function pitchSelected(zoneIndex, pitchType) {
+  function pitchSelected(targetX, targetY, pitchType) {
     const pitcher = currentPitcher();
     const batter = currentBatter();
-    const actual = Sim.resolvePitchActual(zoneIndex, pitcher.control, WB.RNG, 0);
-    state.pendingPitch = { ...actual, type: pitchType };
+    const actual = Sim.resolvePitchXY(targetX, targetY, pitcher.control, WB.RNG, 0);
+    state.pendingPitch = buildPendingPitch(actual.x, actual.y, actual.inZone, pitchType);
 
     // CPU batter decision: swing or take.
     let swingProb;
@@ -198,6 +200,7 @@ WB.Engine = (function () {
       const adv = Sim.advanceRunners(state.bases, batted.outcome, { speed: batter.speed, id: runnerId }, outsBefore, WB.RNG);
       state.bases = adv.bases;
       state.outs += adv.outsAdded;
+      result.basesBefore = before.map((r) => !!r);
 
       if (batted.isHit) {
         bLine.h++;

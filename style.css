@@ -191,6 +191,15 @@ button {
 }
 .howto-card h3 { margin: 0 0 6px; color: var(--accent); font-size: .9rem; }
 .howto-card p { margin: 0; font-size: .8rem; line-height: 1.5; color: var(--ink-dim); }
+kbd {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-size: .85em;
+  color: var(--ink);
+}
 
 .setup-actions {
   display: flex;
@@ -324,7 +333,7 @@ button {
   background: #0a1220;
   overflow: hidden;
 }
-#field-canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+#field-canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
 
 .pitch-overlay {
   position: absolute;
@@ -360,26 +369,6 @@ button {
   align-items: stretch;
 }
 
-.zone-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  gap: 4px;
-  width: min(220px, 60vw);
-  aspect-ratio: 1;
-  margin: 0 auto;
-}
-.zone-cell {
-  background: #0f1430;
-  border: 2px solid var(--border);
-  cursor: pointer;
-  transition: background .1s ease;
-}
-.zone-cell:hover { background: #1c2550; }
-.zone-cell.chosen { background: var(--accent-3); }
-.zone-cell.pitch-flash { background: var(--accent-2); }
-.zone-cell.pitch-flash.instrike { background: var(--accent); }
-
 .pitch-type-row {
   display: flex;
   gap: 8px;
@@ -396,30 +385,7 @@ button {
   text-transform: uppercase;
 }
 .pitch-type-btn.chosen { background: var(--accent-4); color: #06202a; border-color: #0d6f8f; font-weight: bold; }
-
-.swing-meter-wrap {
-  width: min(360px, 88vw);
-  margin: 0 auto;
-}
-.swing-meter-track {
-  position: relative;
-  height: 22px;
-  background: #0a0e1e;
-  border: 2px solid var(--border);
-  overflow: hidden;
-}
-.swing-meter-zone {
-  position: absolute;
-  top: 0; bottom: 0;
-  background: rgba(124,252,76,.35);
-}
-.swing-meter-marker {
-  position: absolute;
-  top: -3px; bottom: -3px;
-  width: 4px;
-  background: var(--accent-3);
-  box-shadow: 0 0 6px var(--accent-3);
-}
+.pitch-type-btn:disabled { opacity: .5; cursor: not-allowed; }
 
 .big-action-btn {
   background: var(--accent-2);

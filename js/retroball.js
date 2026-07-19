@@ -50,13 +50,17 @@ WB.RetroBall = (function () {
     state.pitchNumber++;
     const control = Sim.clamp(52 + state.pitchNumber * 1.1, 52, 88);
     const stuff = Sim.clamp(45 + state.pitchNumber * 1.4, 45, 92);
-    const zones = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-    const weights = Object.fromEntries(zones.map((z) => [z, z === 4 ? 0.6 : 1]));
-    const zone = Number(Sim.weightedPick(weights, WB.RNG));
+    const target = Sim.aiPitchTarget(WB.RNG);
     const typeWeights = { fastball: 0.55 - stuff * 0.0018, curve: 0.22 + stuff * 0.0012, change: 0.2 + stuff * 0.0012 };
     const type = Sim.weightedPick(typeWeights, WB.RNG);
-    const actual = Sim.resolvePitchActual(zone, control, WB.RNG, 0.05);
-    state.pendingPitch = { ...actual, type, difficulty: difficultyFactor() };
+    const actual = Sim.resolvePitchXY(target.x, target.y, control, WB.RNG, 0.05);
+    const flight = Sim.makePitchFlight(type, WB.RNG);
+    const difficulty = difficultyFactor();
+    state.pendingPitch = {
+      x: actual.x, y: actual.y, inZone: actual.inZone, type, ...flight,
+      duration: Sim.PITCH_TYPES[type].duration * difficulty,
+      difficulty,
+    };
     return state.pendingPitch;
   }
 
@@ -94,6 +98,7 @@ WB.RetroBall = (function () {
       const adv = Sim.advanceRunners(state.bases, batted.outcome, { speed: YOU.speed, id: 'you' }, outsBefore, WB.RNG);
       state.bases = adv.bases;
       state.outs += adv.outsAdded;
+      result.basesBefore = before.map((r) => !!r);
 
       if (batted.isHit) {
         state.hits++;
