@@ -5,6 +5,7 @@ window.WB = window.WB || {};
 
 WB.Render = (function () {
   const Sim = WB.Sim;
+  const GB = WB.GB;
   // All existing drawing code targets `ctx`, an offscreen full-precision
   // canvas at LOGICAL_W x LOGICAL_H — nothing about that math changes below.
   // Canvas vector fills always anti-alias their edges regardless of
@@ -82,23 +83,27 @@ WB.Render = (function () {
     return { x: (px - ZONE_CX) / (ZONE_W / 2), y: -(py - ZONE_CY) / (ZONE_H / 2) };
   }
 
-  const SKY_BANDS = ['#0a1030', '#0c1638', '#0e1c42', '#10224a'];
+  // Real dot-matrix dithering: alternate two shades pixel-by-pixel instead
+  // of blending, since the DMG LCD had no intermediate tones at all.
+  function fillDither(x, y, w, h, cA, cB, cell) {
+    const c = cell || 4;
+    for (let gy = 0; gy < h; gy += c) {
+      for (let gx = 0; gx < w; gx += c) {
+        const checker = (Math.floor((x + gx) / c) + Math.floor((y + gy) / c)) % 2 === 0;
+        ctx.fillStyle = checker ? cA : cB;
+        ctx.fillRect(x + gx, y + gy, c, c);
+      }
+    }
+  }
 
   function drawStadiumBackdrop(colors) {
-    ctx.fillStyle = '#0a1220';
+    ctx.fillStyle = GB.LIGHTEST;
     ctx.fillRect(0, 0, W, H);
 
-    // flat banded sky (no smooth gradient — bands read as retro dithering)
-    const bandH = 30 / SKY_BANDS.length;
-    SKY_BANDS.forEach((c, i) => {
-      ctx.fillStyle = c;
-      ctx.fillRect(0, i * bandH, W, bandH + 1);
-    });
-
-    // crowd stands (solid block + pixel-dot crowd texture, no alpha blur)
-    ctx.fillStyle = '#232a4d';
+    // crowd stands — solid block + pixel-dot crowd texture, no alpha blur
+    ctx.fillStyle = GB.DARK;
     ctx.fillRect(0, 30, W, 90);
-    ctx.fillStyle = '#2e3766';
+    ctx.fillStyle = GB.DARKEST;
     for (let i = 0; i < 46; i++) {
       const px = Math.round((i * 53 + 17) % W / 6) * 6;
       const py = Math.round((40 + ((i * 29) % 70)) / 6) * 6;
@@ -106,29 +111,34 @@ WB.Render = (function () {
     }
 
     // outfield wall
-    ctx.fillStyle = '#1c4a22';
+    ctx.fillStyle = GB.DARK;
     ctx.fillRect(0, 130, W, 80);
-    ctx.fillStyle = '#173d18';
+    ctx.fillStyle = GB.DARKEST;
     ctx.fillRect(0, 210, W, 10);
 
-    // foul poles / wall accent in team color (flat, no alpha blend)
-    ctx.fillStyle = colors.secondary;
+    // foul poles / wall accent in team color (clamped dark so it pops)
+    const teamDark = GB.quantize(colors.secondary, 'dark');
+    const teamLight = GB.quantize(colors.primary, 'light');
+    ctx.fillStyle = teamDark;
     ctx.fillRect(30, 60, 8, 150);
     ctx.fillRect(W - 38, 60, 8, 150);
-    ctx.fillStyle = colors.primary;
+    ctx.fillStyle = teamLight;
     ctx.fillRect(30, 60, 8, 8);
     ctx.fillRect(W - 38, 60, 8, 8);
 
-    // dirt near the plate — flat polygon, not a smooth ellipse
-    ctx.fillStyle = '#8a5a34';
+    // dirt near the plate — flat polygon, dithered instead of a solid brown
+    ctx.save();
     ctx.beginPath();
     ctx.moveTo(ZONE_CX - 220, H);
     ctx.lineTo(ZONE_CX - 150, H - 60);
     ctx.lineTo(ZONE_CX + 150, H - 60);
     ctx.lineTo(ZONE_CX + 220, H);
     ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#1c4a22';
+    ctx.clip();
+    fillDither(ZONE_CX - 220, H - 60, 440, 60, GB.DARK, GB.LIGHT, 4);
+    ctx.restore();
+
+    ctx.fillStyle = GB.LIGHT;
     ctx.beginPath();
     ctx.moveTo(ZONE_CX - 160, H);
     ctx.lineTo(ZONE_CX - 110, H - 42);
@@ -138,7 +148,7 @@ WB.Render = (function () {
     ctx.fill();
   }
 
-  const SKIN = '#e8b98a';
+  const SKIN = GB.LIGHT;
   const UNIT = 4;
 
   // Discrete windup frames (no smooth tweening) — pick a bucket from t, like a
@@ -152,7 +162,7 @@ WB.Render = (function () {
 
   function drawPitcherFigure(t, colors) {
     const px = ZONE_CX - 12, py = 78;
-    const pal = { 1: colors.primary, 2: SKIN, 3: colors.secondary, 4: '#e9f1ff' };
+    const pal = { 1: GB.quantize(colors.primary, 'dark'), 2: SKIN, 3: GB.quantize(colors.secondary, 'dark'), 4: GB.LIGHTEST };
     const body = [
       '  333  ',
       ' 32223 ',
@@ -168,8 +178,8 @@ WB.Render = (function () {
     drawSprite(px, py, UNIT, body, pal);
 
     const frame = pitcherFrame(t);
-    ctx.fillStyle = '#e9f1ff';
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillStyle = GB.LIGHTEST;
+    ctx.strokeStyle = GB.DARKEST;
     if (frame === 'idle') {
       ctx.fillRect(px + 7 * UNIT, py + 5 * UNIT, UNIT, UNIT * 3);
     } else if (frame === 'cock') {
@@ -193,7 +203,7 @@ WB.Render = (function () {
 
   function drawBatterFigure(swingT, colors) {
     const bx = ZONE_CX - 116, by = ZONE_CY + 14;
-    const pal = { 1: colors.primary, 2: SKIN, 3: colors.secondary, 4: '#e9f1ff' };
+    const pal = { 1: GB.quantize(colors.primary, 'dark'), 2: SKIN, 3: GB.quantize(colors.secondary, 'dark'), 4: GB.LIGHTEST };
     const body = [
       '  33  ',
       ' 3223 ',
@@ -209,7 +219,7 @@ WB.Render = (function () {
     drawSprite(bx, by, UNIT, body, pal);
 
     const frame = batterFrame(swingT);
-    ctx.fillStyle = '#c9a15a';
+    ctx.fillStyle = GB.DARK;
     if (frame === 'stance') {
       ctx.fillRect(bx + 5 * UNIT, by - 3 * UNIT, UNIT, UNIT * 4);
     } else if (frame === 'load') {
@@ -228,11 +238,11 @@ WB.Render = (function () {
   function drawPixelBall(x, y, size) {
     const s = Math.max(4, Math.round(size / UNIT) * UNIT);
     const ox = Math.round(x - s / 2), oy = Math.round(y - s / 2);
-    ctx.fillStyle = '#f2f2f2';
+    ctx.fillStyle = GB.LIGHTEST;
     ctx.fillRect(ox, oy, s, s);
-    ctx.fillStyle = '#c0392b';
+    ctx.fillStyle = GB.DARKEST;
     ctx.fillRect(ox, oy + s / 2 - 1, s, 2);
-    ctx.fillStyle = '#c7c7c7';
+    ctx.fillStyle = GB.LIGHT;
     ctx.fillRect(ox, oy, s, 2);
   }
 
@@ -241,7 +251,7 @@ WB.Render = (function () {
   // fillRect dimensions draw back toward that anchor, so every bracket hugs
   // its true outer edge instead of just the inner corner.
   function drawReticle(x, y, color) {
-    ctx.fillStyle = color;
+    ctx.fillStyle = color || GB.DARKEST;
     const r = 16, L = 9, t = 3;
     const corners = [[-r, -r, 1, 1], [r, -r, -1, 1], [-r, r, 1, -1], [r, r, -1, -1]];
     corners.forEach(([ax, ay, dx, dy]) => {
@@ -252,11 +262,11 @@ WB.Render = (function () {
 
   function drawZoneBox(highlightBall) {
     const tl = zoneToPx(-Sim.ZONE_HALF, Sim.ZONE_HALF);
-    ctx.strokeStyle = highlightBall ? 'rgba(255,210,63,0.85)' : 'rgba(233,241,255,0.55)';
+    ctx.strokeStyle = highlightBall ? GB.DARKEST : GB.DARK;
     ctx.lineWidth = 3;
     ctx.strokeRect(tl.x, tl.y, ZONE_W, ZONE_H);
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(233,241,255,0.18)';
+    ctx.strokeStyle = GB.DARK;
     ctx.beginPath();
     ctx.moveTo(tl.x + ZONE_W / 3, tl.y); ctx.lineTo(tl.x + ZONE_W / 3, tl.y + ZONE_H);
     ctx.moveTo(tl.x + (ZONE_W * 2) / 3, tl.y); ctx.lineTo(tl.x + (ZONE_W * 2) / 3, tl.y + ZONE_H);
@@ -269,7 +279,7 @@ WB.Render = (function () {
   //         swingT (0..1 or null), colors, flash:{text,color} }
   function drawPitchCam(opts) {
     if (!ctx) return;
-    const colors = opts.colors || { primary: '#4CAF50', secondary: '#173d18' };
+    const colors = opts.colors || { primary: GB.LIGHT, secondary: GB.DARKEST };
     drawStadiumBackdrop(colors);
     drawZoneBox(opts.t !== null && opts.t >= 0.85);
     drawPitcherFigure(opts.t, colors);
@@ -285,17 +295,16 @@ WB.Render = (function () {
     // Cursor / aim reticle — blocky corner brackets, like a menu cursor
     if (opts.cursor) {
       const px = zoneToPx(opts.cursor.x, opts.cursor.y);
-      const isPitching = opts.mode === 'pitching';
-      drawReticle(px.x, px.y, isPitching ? '#ff5d5d' : '#ffd23f');
+      drawReticle(px.x, px.y, GB.DARKEST);
     }
 
     if (opts.flash) {
       ctx.save();
       ctx.font = 'bold 26px "Courier New", monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#000000';
+      ctx.fillStyle = GB.DARKEST;
       ctx.fillText(opts.flash.text, ZONE_CX + 3, 180 + 3);
-      ctx.fillStyle = opts.flash.color || '#ffd23f';
+      ctx.fillStyle = GB.LIGHTEST;
       ctx.fillText(opts.flash.text, ZONE_CX, 180);
       ctx.restore();
     }
@@ -338,11 +347,11 @@ WB.Render = (function () {
   // Tiny 2-block "running figure" blip for the overhead field view.
   function drawFielderBlip(x, y, color) {
     const ox = Math.round(x / 3) * 3, oy = Math.round(y / 3) * 3;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillStyle = GB.DARKEST;
     ctx.fillRect(ox - 4, oy + 5, 8, 2);
     ctx.fillStyle = color;
     ctx.fillRect(ox - 3, oy - 6, 6, 6);
-    ctx.fillStyle = '#e9f1ff';
+    ctx.fillStyle = GB.LIGHTEST;
     ctx.fillRect(ox - 2, oy - 9, 4, 3);
   }
 
@@ -353,14 +362,14 @@ WB.Render = (function () {
 
   function drawField(bases, colors, fielderOverride) {
     if (!ctx) return;
-    colors = colors || { primary: '#4CAF50', secondary: '#173d18' };
+    colors = colors || { primary: GB.LIGHT, secondary: GB.DARKEST };
     ctx.clearRect(0, 0, W, H);
 
-    ctx.fillStyle = '#0a1220';
+    ctx.fillStyle = GB.LIGHTEST;
     ctx.fillRect(0, 0, W, H);
 
     const { cx, homeY, dSize } = fieldGeo();
-    ctx.fillStyle = '#1c4a22';
+    ctx.fillStyle = GB.LIGHT;
     ctx.beginPath();
     ctx.moveTo(cx, homeY);
     ctx.arc(cx, homeY, 320, Math.PI * 1.18, Math.PI * 1.82, false);
@@ -373,7 +382,8 @@ WB.Render = (function () {
     ctx.lineTo(cx, homeY);
     ctx.closePath();
     ctx.clip();
-    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+    ctx.fillStyle = GB.LIGHTEST;
+    ctx.globalAlpha = 0.5;
     for (let i = -6; i < 6; i++) {
       ctx.beginPath();
       ctx.moveTo(cx + i * 40, homeY);
@@ -382,18 +392,21 @@ WB.Render = (function () {
       ctx.lineTo(cx + i * 40 + 30, homeY);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
     ctx.restore();
 
-    ctx.fillStyle = '#8a5a34';
+    ctx.save();
     ctx.beginPath();
     ctx.moveTo(cx, homeY);
     ctx.lineTo(cx + dSize, homeY - dSize);
     ctx.lineTo(cx, homeY - dSize * 2);
     ctx.lineTo(cx - dSize, homeY - dSize);
     ctx.closePath();
-    ctx.fill();
+    ctx.clip();
+    fillDither(cx - dSize, homeY - dSize * 2, dSize * 2, dSize * 2, GB.DARK, GB.LIGHT, 4);
+    ctx.restore();
 
-    ctx.fillStyle = colors.secondary;
+    ctx.fillStyle = GB.quantize(colors.secondary, 'dark');
     const grassSize = dSize * 0.62;
     ctx.beginPath();
     ctx.moveTo(cx, homeY - (dSize - grassSize));
@@ -415,10 +428,10 @@ WB.Render = (function () {
       ctx.translate(x, y);
       ctx.rotate(Math.PI / 4);
       if (occupied) {
-        ctx.fillStyle = '#a8790f';
+        ctx.fillStyle = GB.DARKEST;
         ctx.fillRect(-10, -10, 20, 20);
       }
-      ctx.fillStyle = occupied ? '#ffd23f' : '#e9f1ff';
+      ctx.fillStyle = GB.LIGHTEST;
       ctx.fillRect(-8, -8, 16, 16);
       ctx.restore();
     }
@@ -426,7 +439,7 @@ WB.Render = (function () {
     drawBase(baseCoords.second[0], baseCoords.second[1], !!(bases && bases[1]));
     drawBase(baseCoords.third[0], baseCoords.third[1], !!(bases && bases[2]));
 
-    ctx.fillStyle = '#e9f1ff';
+    ctx.fillStyle = GB.LIGHTEST;
     ctx.beginPath();
     ctx.moveTo(cx - 9, homeY - 9);
     ctx.lineTo(cx + 9, homeY - 9);
@@ -437,9 +450,10 @@ WB.Render = (function () {
     ctx.fill();
 
     // fielders — tiny pixel-blob sprites (head + body blocks), not circles
+    const fielderColor = GB.quantize(colors.primary, 'dark');
     Object.keys(FIELDER_POS).forEach((key) => {
       const pos = (fielderOverride && fielderOverride[key]) || fielderPx(key, { cx, homeY, dSize });
-      drawFielderBlip(pos.x, pos.y, key === 'P' ? '#a9713f' : colors.primary);
+      drawFielderBlip(pos.x, pos.y, key === 'P' ? GB.DARK : fielderColor);
     });
 
     commit();
@@ -533,7 +547,7 @@ WB.Render = (function () {
       ctx.save();
       ctx.globalAlpha = 1 - t;
       const r = 8 + t * 14;
-      ctx.fillStyle = '#e9f1ff';
+      ctx.fillStyle = GB.DARKEST;
       const s = 3;
       ctx.fillRect(pos.x - r, pos.y - s / 2, s, s);
       ctx.fillRect(pos.x + r - s, pos.y - s / 2, s, s);
@@ -572,7 +586,7 @@ WB.Render = (function () {
       ctx.globalAlpha = 1 - t;
       ctx.font = 'bold 20px "Courier New", monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = colors.primary || '#ffd23f';
+      ctx.fillStyle = GB.DARKEST;
       ctx.fillText(text, x, y - t * 30);
       ctx.restore();
       commit();
@@ -596,7 +610,7 @@ WB.Render = (function () {
       dirs.forEach((d) => {
         const px = x + Math.cos(d.a) * d.r * t;
         const py = y + Math.sin(d.a) * d.r * t;
-        ctx.fillStyle = colors.primary;
+        ctx.fillStyle = GB.DARKEST;
         ctx.fillRect(px - 2, py - 2, 4, 4);
       });
       ctx.restore();

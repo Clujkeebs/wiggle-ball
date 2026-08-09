@@ -20,7 +20,9 @@ WB.UI = (function () {
     $$('.screen').forEach((s) => s.classList.remove('active'));
     const el = document.getElementById(id);
     if (el) el.classList.add('active');
-    window.scrollTo(0, 0);
+    const scroller = document.getElementById('gb-screen');
+    if (scroller) scroller.scrollTo(0, 0);
+    if (WB.GBNav) WB.GBNav.focusFirst();
   }
 
   function gotoTitle() {
@@ -60,8 +62,9 @@ WB.UI = (function () {
     WB.Teams.all().forEach((team) => {
       const card = document.createElement('div');
       card.className = 'team-card' + (team.id === selectedTeamId ? ' selected' : '');
+      card.tabIndex = 0;
       card.innerHTML = `
-        <div class="swatch" style="background:${team.primary}"></div>
+        <div class="swatch" style="background:${WB.GB.quantize(team.primary, 'dark')}"></div>
         <div class="tname">${team.name}</div>
         <div class="tabbr">${team.abbr}</div>
       `;
@@ -73,6 +76,8 @@ WB.UI = (function () {
       });
       grid.appendChild(card);
     });
+    const selected = grid.querySelector('.team-card.selected');
+    if (selected) selected.focus();
   }
 
   function renderTeamPreview(team) {
@@ -445,7 +450,7 @@ WB.UI = (function () {
     box.innerHTML = `
       <div class="pitcher-hud">Facing <b>${pitcher.name}</b> (CTRL ${pitcher.control} / STUFF ${pitcher.stuff}) &middot; At bat: <b>${batter.name}</b> (CON ${batter.contact}/PWR ${batter.power}/SPD ${batter.speed})</div>
       <button class="big-action-btn" id="action-btn">Swing!</button>
-      <p class="hint-text">Arrow keys or drag to aim your bat &middot; SPACE or tap SWING to hit</p>
+      <p class="hint-text">D-Pad (arrow keys) or drag to aim your bat &middot; (A) / SPACE or tap SWING to hit</p>
     `;
     $('#action-btn').addEventListener('click', () => triggerAction());
 
@@ -466,7 +471,7 @@ WB.UI = (function () {
         <button class="pitch-type-btn" data-type="curve">Curveball</button>
         <button class="pitch-type-btn" data-type="change">Changeup</button>
       </div>
-      <p class="hint-text" id="pitch-hint">Pick a pitch, then aim with arrow keys/drag and press SPACE to throw.</p>
+      <p class="hint-text" id="pitch-hint">Pick a pitch, then aim with the D-Pad/drag and press (A) / SPACE to throw.</p>
     `;
     WB.Render.drawPitchCam({ mode: 'pitching', pending: null, t: null, cursor: null, colors: colorsCache });
 
@@ -477,7 +482,7 @@ WB.UI = (function () {
         const box = $('#action-box');
         box.insertAdjacentHTML('beforeend', '<button class="big-action-btn" id="action-btn">Throw!</button>');
         $('#action-btn').addEventListener('click', () => triggerAction());
-        $('#pitch-hint').textContent = 'Aim with arrow keys or drag, then SPACE / tap THROW to pitch.';
+        $('#pitch-hint').textContent = 'Aim with the D-Pad or drag, then (A) / SPACE / tap THROW to pitch.';
 
         startPitchingAimSession(colorsCache, (target) => {
           const result = WB.Engine.pitchSelected(target.x, target.y, btn.dataset.type);
@@ -521,10 +526,10 @@ WB.UI = (function () {
   }
 
   function flashForResult(result) {
-    if (result.contact === 'ball') return { text: 'BALL', color: '#38c9ff' };
-    if (result.contact === 'strike-looking') return { text: 'STRIKE!', color: '#ff5d5d' };
-    if (result.contact === 'miss') return { text: 'SWING & MISS!', color: '#ff5d5d' };
-    if (result.contact === 'foul') return { text: 'FOUL BALL', color: '#ffd23f' };
+    if (result.contact === 'ball') return { text: 'BALL' };
+    if (result.contact === 'strike-looking') return { text: 'STRIKE!' };
+    if (result.contact === 'miss') return { text: 'SWING & MISS!' };
+    if (result.contact === 'foul') return { text: 'FOUL BALL' };
     return null;
   }
 
@@ -613,7 +618,7 @@ WB.UI = (function () {
   function startRetroBall() {
     gameMode = 'retroball';
     const st = WB.RetroBall.start();
-    colorsCache = { primary: '#38c9ff', secondary: '#023047' };
+    colorsCache = { primary: WB.GB.LIGHT, secondary: WB.GB.DARKEST };
     WB.Render.init($('#field-canvas'));
     bindInputOnce();
     WB.RetroBall.log('RetroBall! Swing away — 9 outs on the clock.');
@@ -633,7 +638,7 @@ WB.UI = (function () {
     box.innerHTML = `
       <div class="pitcher-hud">Pitch #${st.pitchNumber + 1} — keep your eye on the ball!</div>
       <button class="big-action-btn" id="action-btn">Swing!</button>
-      <p class="hint-text">Arrow keys or drag to aim your bat &middot; SPACE or tap SWING to hit</p>
+      <p class="hint-text">D-Pad (arrow keys) or drag to aim your bat &middot; (A) / SPACE or tap SWING to hit</p>
     `;
     $('#action-btn').addEventListener('click', () => triggerAction());
 

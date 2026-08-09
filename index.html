@@ -4,131 +4,183 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Wiggle Ball</title>
-<meta name="description" content="Wiggle Ball — a retro 3-inning backyard wiffle ball game. Play Exhibition or quick-fire RetroBall mode.">
+<meta name="description" content="Wiggle Ball — a Game Boy-style retro 3-inning backyard wiffle ball game. Play Exhibition or quick-fire RetroBall mode.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🟢</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div id="crt-overlay" aria-hidden="true"></div>
+<div class="gb-console">
+  <div class="gb-screen-unit">
+    <div class="gb-bezel-top">
+      <span class="gb-power-led" aria-hidden="true"></span>
+      <span class="gb-power-label">POWER</span>
+      <span class="gb-brand">WIGGLE <b>BOY</b></span>
+    </div>
 
-<!-- ========================= TITLE SCREEN ========================= -->
-<section id="screen-title" class="screen active">
-  <div class="title-wrap">
-    <h1 class="game-logo">WIGGLE<span>BALL</span></h1>
-    <p class="tagline">retro backyard ball &middot; 3 innings &middot; all heart</p>
-    <nav class="menu-list" id="title-menu">
-      <button class="menu-btn" data-action="goto-exhibition-setup">Exhibition Game</button>
-      <button class="menu-btn" data-action="goto-retroball-setup">RetroBall (Quick Play)</button>
-      <button class="menu-btn" data-action="goto-stats">Stats &amp; Achievements</button>
-      <button class="menu-btn" data-action="goto-howto">How To Play</button>
-    </nav>
-    <p class="save-hint" id="save-summary">Loading save data…</p>
-    <button class="link-btn danger" id="btn-reset-save" data-action="reset-save">Erase Save Data</button>
-  </div>
-  <footer class="build-footer">v1.0 &middot; plays entirely in your browser &middot; progress saved locally</footer>
-</section>
+    <div class="gb-screen-frame">
+      <div class="gb-screen" id="gb-screen">
+        <div id="crt-overlay" aria-hidden="true"></div>
 
-<!-- ========================= HOW TO PLAY ========================= -->
-<section id="screen-howto" class="screen">
-  <div class="panel">
-    <h2>How To Play</h2>
-    <div class="howto-grid">
-      <div class="howto-card">
-        <h3>Batting</h3>
-        <p>Move your bat cursor with the <kbd>Arrow Keys</kbd> (or drag/tap on the field) to track the pitch as it comes in — fastballs are quick and straight, curveballs bend, changeups float in slow. Press <kbd>SPACE</kbd> or tap <b>SWING</b> right as the ball reaches your cursor. Both your aim <i>and</i> your timing have to be on point for solid contact.</p>
+        <!-- ========================= TITLE SCREEN ========================= -->
+        <section id="screen-title" class="screen active">
+          <div class="title-wrap">
+            <h1 class="game-logo">WIGGLE<span>BALL</span></h1>
+            <p class="tagline">retro backyard ball &middot; 3 innings &middot; all heart</p>
+            <nav class="menu-list" id="title-menu">
+              <button class="menu-btn" data-action="goto-exhibition-setup">Exhibition Game</button>
+              <button class="menu-btn" data-action="goto-retroball-setup">RetroBall (Quick Play)</button>
+              <button class="menu-btn" data-action="goto-stats">Stats &amp; Achievements</button>
+              <button class="menu-btn" data-action="goto-howto">How To Play</button>
+            </nav>
+            <p class="save-hint" id="save-summary">Loading save data…</p>
+            <button class="link-btn danger" id="btn-reset-save" data-action="reset-save">Erase Save Data</button>
+          </div>
+          <footer class="build-footer">v1.0 &middot; plays entirely in your browser &middot; progress saved locally</footer>
+        </section>
+
+        <!-- ========================= HOW TO PLAY ========================= -->
+        <section id="screen-howto" class="screen">
+          <div class="panel">
+            <h2>How To Play</h2>
+            <div class="howto-grid">
+              <div class="howto-card">
+                <h3>Batting</h3>
+                <p>Move your bat cursor with the <kbd>D-Pad</kbd> (arrow keys, or drag/tap on the field) to track the pitch as it comes in — fastballs are quick and straight, curveballs bend, changeups float in slow. Press <kbd>A</kbd> / <kbd>SPACE</kbd> or tap <b>SWING</b> right as the ball reaches your cursor. Both your aim <i>and</i> your timing have to be on point for solid contact.</p>
+              </div>
+              <div class="howto-card">
+                <h3>Pitching</h3>
+                <p>Choose a pitch type (Fastball / Curve / Change), then aim your reticle anywhere in or around the strike zone with the <kbd>D-Pad</kbd> or by dragging. Press <kbd>A</kbd> / <kbd>SPACE</kbd> or tap <b>THROW</b> to fire it in. Better control stats mean less wobble off your target.</p>
+              </div>
+              <div class="howto-card">
+                <h3>Exhibition Mode</h3>
+                <p>Full 3-inning games with a real lineup, box score, and both offense &amp; defense. Pick your squad and go head to head with the CPU.</p>
+              </div>
+              <div class="howto-card">
+                <h3>RetroBall Mode</h3>
+                <p>A stripped-down arcade sprint — just grab a bat and see how many runs you can push across in 3 quick innings against a firehose of CPU pitching. Great for a fast high-score chase.</p>
+              </div>
+              <div class="howto-card">
+                <h3>Saving Progress</h3>
+                <p>Your career stats, high scores, and achievements are saved automatically to this browser's local storage. Nothing leaves your device.</p>
+              </div>
+              <div class="howto-card">
+                <h3>Menus</h3>
+                <p>Every menu is fully <kbd>D-Pad</kbd> + <kbd>A</kbd> navigable, just like a real handheld — use <kbd>B</kbd> or tap a screen's <b>Back</b> button to back out.</p>
+              </div>
+            </div>
+            <button class="menu-btn" data-action="goto-title">Back</button>
+          </div>
+        </section>
+
+        <!-- ========================= EXHIBITION SETUP ========================= -->
+        <section id="screen-exsetup" class="screen">
+          <div class="panel wide">
+            <h2>Exhibition Game — Pick Your Team</h2>
+            <div id="team-select-grid" class="team-grid"></div>
+            <div id="team-preview" class="team-preview" hidden></div>
+            <div class="setup-actions">
+              <button class="menu-btn ghost" data-action="goto-title">Back</button>
+              <button class="menu-btn primary" id="btn-start-exhibition" disabled data-action="start-exhibition">Play Ball!</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================= RETROBALL SETUP ========================= -->
+        <section id="screen-rbsetup" class="screen">
+          <div class="panel">
+            <h2>RetroBall — Quick Play</h2>
+            <p class="howto-blurb">No lineups, no fielding — just you, the bat, and a countdown of outs. Score as many runs as you can in 3 innings (9 outs total). Every pitch comes in a little faster than the last.</p>
+            <div class="rb-best" id="rb-best-summary"></div>
+            <div class="setup-actions">
+              <button class="menu-btn ghost" data-action="goto-title">Back</button>
+              <button class="menu-btn primary" data-action="start-retroball">Start RetroBall</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================= STATS / ACHIEVEMENTS ========================= -->
+        <section id="screen-stats" class="screen">
+          <div class="panel wide">
+            <h2>Stats &amp; Achievements</h2>
+            <div class="stats-grid" id="career-stats-grid"></div>
+            <h3 class="section-sub">Achievements</h3>
+            <div class="achv-grid" id="achievements-grid"></div>
+            <button class="menu-btn" data-action="goto-title">Back</button>
+          </div>
+        </section>
+
+        <!-- ========================= GAME SCREEN ========================= -->
+        <section id="screen-game" class="screen">
+          <div class="game-wrap">
+            <header class="scoreboard" id="scoreboard"></header>
+
+            <div class="field-area">
+              <canvas id="field-canvas" width="640" height="420"></canvas>
+              <div id="pitch-overlay" class="pitch-overlay"></div>
+            </div>
+
+            <div class="hud" id="hud">
+              <div class="log-box" id="play-log" aria-live="polite"></div>
+              <div class="action-box" id="action-box"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================= GAME OVER ========================= -->
+        <section id="screen-gameover" class="screen">
+          <div class="panel">
+            <h2 id="gameover-title">Game Over</h2>
+            <div id="gameover-summary" class="gameover-summary"></div>
+            <div id="gameover-achievements" class="gameover-achv"></div>
+            <div class="setup-actions">
+              <button class="menu-btn ghost" data-action="goto-title">Main Menu</button>
+              <button class="menu-btn primary" id="btn-play-again" data-action="play-again">Play Again</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="toast-container" aria-live="polite"></div>
       </div>
-      <div class="howto-card">
-        <h3>Pitching</h3>
-        <p>Choose a pitch type (Fastball / Curve / Change), then aim your reticle anywhere in or around the strike zone with the <kbd>Arrow Keys</kbd> or by dragging. Press <kbd>SPACE</kbd> or tap <b>THROW</b> to fire it in. Better control stats mean less wobble off your target.</p>
-      </div>
-      <div class="howto-card">
-        <h3>Exhibition Mode</h3>
-        <p>Full 3-inning games with a real lineup, box score, and both offense &amp; defense. Pick your squad and go head to head with the CPU.</p>
-      </div>
-      <div class="howto-card">
-        <h3>RetroBall Mode</h3>
-        <p>A stripped-down arcade sprint — just grab a bat and see how many runs you can push across in 3 quick innings against a firehose of CPU pitching. Great for a fast high-score chase.</p>
-      </div>
-      <div class="howto-card">
-        <h3>Saving Progress</h3>
-        <p>Your career stats, high scores, and achievements are saved automatically to this browser's local storage. Nothing leaves your device.</p>
-      </div>
-    </div>
-    <button class="menu-btn" data-action="goto-title">Back</button>
-  </div>
-</section>
-
-<!-- ========================= EXHIBITION SETUP ========================= -->
-<section id="screen-exsetup" class="screen">
-  <div class="panel wide">
-    <h2>Exhibition Game — Pick Your Team</h2>
-    <div id="team-select-grid" class="team-grid"></div>
-    <div id="team-preview" class="team-preview" hidden></div>
-    <div class="setup-actions">
-      <button class="menu-btn ghost" data-action="goto-title">Back</button>
-      <button class="menu-btn primary" id="btn-start-exhibition" disabled data-action="start-exhibition">Play Ball!</button>
-    </div>
-  </div>
-</section>
-
-<!-- ========================= RETROBALL SETUP ========================= -->
-<section id="screen-rbsetup" class="screen">
-  <div class="panel">
-    <h2>RetroBall — Quick Play</h2>
-    <p class="howto-blurb">No lineups, no fielding — just you, the bat, and a countdown of outs. Score as many runs as you can in 3 innings (9 outs total). Every pitch comes in a little faster than the last.</p>
-    <div class="rb-best" id="rb-best-summary"></div>
-    <div class="setup-actions">
-      <button class="menu-btn ghost" data-action="goto-title">Back</button>
-      <button class="menu-btn primary" data-action="start-retroball">Start RetroBall</button>
-    </div>
-  </div>
-</section>
-
-<!-- ========================= STATS / ACHIEVEMENTS ========================= -->
-<section id="screen-stats" class="screen">
-  <div class="panel wide">
-    <h2>Stats &amp; Achievements</h2>
-    <div class="stats-grid" id="career-stats-grid"></div>
-    <h3 class="section-sub">Achievements</h3>
-    <div class="achv-grid" id="achievements-grid"></div>
-    <button class="menu-btn" data-action="goto-title">Back</button>
-  </div>
-</section>
-
-<!-- ========================= GAME SCREEN ========================= -->
-<section id="screen-game" class="screen">
-  <div class="game-wrap">
-    <header class="scoreboard" id="scoreboard"></header>
-
-    <div class="field-area">
-      <canvas id="field-canvas" width="640" height="420"></canvas>
-      <div id="pitch-overlay" class="pitch-overlay"></div>
     </div>
 
-    <div class="hud" id="hud">
-      <div class="log-box" id="play-log" aria-live="polite"></div>
-      <div class="action-box" id="action-box"></div>
+    <div class="gb-bezel-bottom">
+      <span class="gb-dot-matrix">DOT MATRIX WITH STEREO SOUND</span>
     </div>
   </div>
-</section>
 
-<!-- ========================= GAME OVER ========================= -->
-<section id="screen-gameover" class="screen">
-  <div class="panel">
-    <h2 id="gameover-title">Game Over</h2>
-    <div id="gameover-summary" class="gameover-summary"></div>
-    <div id="gameover-achievements" class="gameover-achv"></div>
-    <div class="setup-actions">
-      <button class="menu-btn ghost" data-action="goto-title">Main Menu</button>
-      <button class="menu-btn primary" id="btn-play-again" data-action="play-again">Play Again</button>
+  <div class="gb-body-controls">
+    <div class="gb-dpad" aria-hidden="true">
+      <div class="gb-dpad-arm gb-dpad-up" data-dir="up"></div>
+      <div class="gb-dpad-arm gb-dpad-down" data-dir="down"></div>
+      <div class="gb-dpad-arm gb-dpad-left" data-dir="left"></div>
+      <div class="gb-dpad-arm gb-dpad-right" data-dir="right"></div>
+      <div class="gb-dpad-center"></div>
+    </div>
+
+    <div class="gb-ab-cluster" aria-hidden="true">
+      <button class="gb-round-btn gb-btn-b" id="gb-btn-b" type="button">B</button>
+      <button class="gb-round-btn gb-btn-a" id="gb-btn-a" type="button">A</button>
     </div>
   </div>
-</section>
 
-<div id="toast-container" aria-live="polite"></div>
+  <div class="gb-startselect" aria-hidden="true">
+    <div class="gb-ss-btn"><div class="gb-pill"></div><span class="gb-pill-label">SELECT</span></div>
+    <div class="gb-ss-btn"><div class="gb-pill"></div><span class="gb-pill-label">START</span></div>
+  </div>
+
+  <div class="gb-speaker" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+</div>
 
 <script src="js/rng.js"></script>
+<script src="js/gbpalette.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/teams.js"></script>
@@ -138,6 +190,7 @@
 <script src="js/retroball.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/gbnav.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
